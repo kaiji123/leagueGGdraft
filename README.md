@@ -1,5 +1,7 @@
 # DraftLab
 
+
+Demo: https://frosty-unit-c7bc.kaigets123.workers.dev/
 A League of Legends pro draft tool for the Cloud9 x JetBrains "Sky's The Limit" 2026 hackathon (Category 2).
 Pick and ban on a draft board, see what pros are likely to do next, and explore the draft as a
 **decision network**: every decision shows the alternatives that were on the table, and the next few
