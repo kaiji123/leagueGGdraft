@@ -1,0 +1,9 @@
+# Only needed for the trained prediction methods (logreg, bayes, tree, xgb, gnn).
+# The server, extraction and the baseline method use the Python standard library.
+# Test suite: .venv/bin/python -m pytest
+numpy
+scikit-learn
+xgboost
+torch
+zstandard  # only for Python < 3.14 (3.14+ has compression.zstd built in)
+pytest

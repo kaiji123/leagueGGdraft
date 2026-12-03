@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DraftLab: pro draft network</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">◆</span>
+    <div>
+      <div class="brand-name">DraftLab</div>
+      <div class="brand-sub" id="data-info">loading…</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <label class="field">
+      <span>Prediction method</span>
+      <select id="method"></select>
+    </label>
+    <button id="btn-lab" class="ghost" title="Compare prediction methods">Model lab</button>
+    <span class="sep"></span>
+    <button id="btn-load" class="ghost">Load pro game</button>
+    <button id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="btn-reset" class="ghost">Reset</button>
+  </div>
+</header>
+
+<section id="replay-bar" class="replay-bar hidden">
+  <div class="replay-title" id="replay-title"></div>
+  <div class="replay-actions">
+    <button id="rp-next">Next pro action ▶</button>
+    <button id="rp-end" class="ghost">Play to end</button>
+    <span class="replay-score" id="replay-score"></span>
+    <button id="rp-close" class="ghost small">Close</button>
+  </div>
+</section>
+
+<section class="series-bar">
+  <label class="switch"><input type="checkbox" id="fearless" checked><span>Fearless series</span></label>
+  <div id="series-games" class="series-games"></div>
+  <button id="btn-next-game" class="small" disabled>Lock game &amp; start next ▶</button>
+  <button id="btn-swap" class="ghost small" title="Swap which team is on blue side">⇄ Swap sides</button>
+</section>
+
+<main class="board">
+  <aside class="side blue" id="side-blue">
+    <select class="team-select" data-side="blue"></select>
+    <div class="bans" data-side="blue"></div>
+    <div class="picks" data-side="blue"></div>
+  </aside>
+
+  <section class="center">
+    <div class="phase" id="phase"></div>
+    <div class="winbar" id="winbar">
+      <div class="winbar-fill"><div class="wb-blue" id="wb-blue"></div><div class="wb-ci" id="wb-ci"></div></div>
+      <div class="winbar-labels"><span id="wb-blue-label"></span><span id="wb-note" class="muted"></span><span id="wb-red-label"></span></div>
+    </div>
+    <div class="center-grid">
+      <div class="pool">
+        <div class="pool-tools">
+          <input id="search" type="search" placeholder="Search champion…" autocomplete="off">
+          <div class="role-filter" id="role-filter"></div>
+          <select id="sort">
+            <option value="rec">Sort: likely next</option>
+            <option value="name">Sort: A–Z</option>
+            <option value="presence">Sort: presence</option>
+          </select>
+        </div>
+        <div class="champ-grid" id="champ-grid"></div>
+      </div>
+      <div class="recs">
+        <div class="recs-head">
+          <span>Top options</span>
+          <span class="muted small" title="Likely = how often pros make this choice here. Impact = change in win chance under the selected method.">likely · impact</span>
+        </div>
+        <ol id="rec-list" class="rec-list"></ol>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side red" id="side-red">
+    <select class="team-select" data-side="red"></select>
+    <div class="bans" data-side="red"></div>
+    <div class="picks" data-side="red"></div>
+  </aside>
+</main>
+
+<section class="item-timings hidden" id="item-timings">
+  <div class="item-timings-head">
+    <div>
+      <h2>Historical item timings and outcomes by role matchup</h2>
+      <p class="muted small" id="item-timings-note"></p>
+      <p class="item-caveat">Historical win rate is among games purchasing the item at any time, with its outcome sample shown separately. Items include components and consumables; data mixes patches and inferred roles. Known reversals are removed using later events, and late purchases may reflect an already winning game.</p>
+      <p class="item-caveat"><strong>ML estimates are conditional on a hypothetical purchase at the historical median time.</strong> They are not draft-time predictions, evidence that the item causes a win, or item/build recommendations. Estimates require at least 10 champion/role/item games.</p>
+      <p class="item-model small" id="item-model-status"></p>
+      <p class="muted small" id="item-model-metrics"></p>
+    </div>
+  </div>
+  <div class="item-matchups" id="item-matchups"></div>
+</section>
+
+<section class="map-events hidden" id="map-events">
+  <div class="map-events-head">
+    <div>
+      <h2>Historical and estimated map events by role matchup</h2>
+      <p class="muted small" id="map-events-note" role="status"></p>
+      <p class="map-events-caveat">Lane kills/deaths count only recorded kills between the selected opposing role players; averages use games with at least one attributable kill. Objective clocks summarize observed historical games, not validated forecasts. Feeds may be incomplete and roles are inferred. Static structures and icons in the map artwork are decorative, not historical events.</p>
+      <p class="map-events-caveat"><strong>Gank paths are unavailable:</strong> kill snapshots do not establish routes or failed ganks. The first recorded jungler kill on an enemy laner before 15:00 is a timing proxy, not the first gank attempt; gank success probability and jungle clear speed are unavailable.</p>
+    </div>
+  </div>
+  <div class="map-event-map-panel" id="map-event-map-panel">
+    <div class="map-event-map-toolbar">
+      <label for="map-role">Show roles</label>
+      <select id="map-role" aria-label="Choose a role matchup for the historical kill map"></select>
+      <label for="map-view">Map markings</label>
+      <select id="map-view" aria-label="Choose historical kills, estimated hotspots or early jungler-kill snapshots">
+        <option value="history">Historical kills</option>
+        <option value="estimate">Estimated hotspots</option>
+        <option value="gank">Early jungler kills (proxy)</option>
+      </select>
+      <label for="map-group">Group nearby</label>
+      <select id="map-group" aria-label="Combine nearby events of the same type into one mark">
+        <option value="0">Off</option>
+        <option value="60">Close</option>
+        <option value="120" selected>Wide</option>
+      </select>
+      <div class="map-event-legend" id="map-legend" aria-label="Map legend"></div>
+    </div>
+    <div id="map-objectives" class="map-objectives" aria-live="polite"></div>
+    <div class="map-stage" id="map-stage">
+    <svg class="map-event-map" id="map-event-svg" viewBox="0 0 1000 1000" role="group" aria-labelledby="map-svg-title map-svg-desc">
+      <title id="map-svg-title">Estimated and historical role-matched kill locations</title>
+      <desc id="map-svg-desc">User-supplied Summoner’s Rift minimap artwork. Blue and red circles show historical opposing-role kills, frequent historical regions, or early jungler-kill snapshots; static structures and icons in the artwork are decorative, not event data.</desc>
+      <defs>
+        <radialGradient id="heat-blue"><stop offset="0" stop-color="#4da3ff" stop-opacity=".75"/><stop offset=".55" stop-color="#4da3ff" stop-opacity=".28"/><stop offset="1" stop-color="#4da3ff" stop-opacity="0"/></radialGradient>
+        <radialGradient id="heat-red"><stop offset="0" stop-color="#ff5964" stop-opacity=".75"/><stop offset=".55" stop-color="#ff5964" stop-opacity=".28"/><stop offset="1" stop-color="#ff5964" stop-opacity="0"/></radialGradient>
+      </defs>
+      <image class="rift-map-art" href="rift-minimap.png" x="0" y="0" width="1000" height="1000" preserveAspectRatio="none" aria-hidden="true"/>
+      <g id="map-kill-points" transform="translate(90 70) scale(0.825 0.852)"></g>
+    </svg>
+      <div class="map-popup hidden" id="map-popup" role="dialog" aria-label="Map mark details"></div>
+    </div>
+    <div class="map-coverage" id="map-location-note"></div>
+    <p class="sr-only" id="map-mark-details" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div class="map-mark-list" id="map-mark-list" role="group" aria-label="Selectable map marks"></div>
+  </div>
+  <div class="map-event-matchups" id="map-event-matchups"></div>
+</section>
+
+<section class="network">
+  <div class="network-head">
+    <div>
+      <h2>Decision network</h2>
+      <p class="muted small">Left: decisions made, with the alternatives that were on the table (click one to explore that branch).
+        Right: what is likely to happen next. Node size = how likely pros make that choice; number = blue win chance after it.</p>
+    </div>
+    <div class="network-controls">
+      <label class="field small"><span>Branches</span><input type="range" id="width" min="2" max="8" value="5"><b id="width-v">5</b></label>
+      <label class="field small"><span>Look-ahead</span><input type="range" id="depth" min="1" max="3" value="2"><b id="depth-v">2</b></label>
+      <div class="legend">
+        <span><i class="dot blue"></i>Blue</span><span><i class="dot red"></i>Red</span>
+        <span><i class="dot ban"></i>Ban</span><span><i class="dot pro"></i>Pro's real choice</span>
+      </div>
+    </div>
+  </div>
+  <div class="network-scroll" id="network-scroll"><svg id="network"></svg></div>
+</section>
+
+<div id="tooltip" class="tooltip hidden"></div>
+
+<dialog id="dlg-load">
+  <form method="dialog" class="dlg">
+    <h3>Load a pro game</h3>
+    <input id="series-search" type="search" placeholder="Filter by team or event…" autocomplete="off">
+    <div id="series-list" class="series-list"></div>
+    <div class="dlg-actions"><button value="cancel" class="ghost">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-lab">
+  <form method="dialog" class="dlg wide">
+    <h3>Model lab: which prediction method?</h3>
+    <p class="muted small" id="lab-protocol"></p>
+    <div class="lab-leaders" id="lab-leaders" aria-label="Best evaluated methods"></div>
+    <p class="muted small lab-evaluation-note" id="lab-evaluation-note"></p>
+    <div class="lab-table-scroll" tabindex="0" aria-label="Scroll horizontally to compare all benchmark metrics">
+      <table class="lab-table" id="lab-table"></table>
+    </div>
+    <p class="muted small">Lower log loss and Brier are better; AUC 0.5 = coin flip. Predicting a pro game from the draft alone
+      is hard: even good draft models land only a few points above the baseline, because players, form and execution decide most games.
+      Complete-draft scores use all ten picks; pooled partial log loss aggregates the 2, 4, 6 and 8-pick forecasts. Results are one
+      historical window, not a guarantee of future performance. The list of alternatives in the network always comes from the
+      pick-likelihood model; the method you choose here sets the win chances.</p>
+    <div class="dlg-actions"><button value="cancel">Close</button></div>
+  </form>
+</dialog>
+
+<footer class="foot">
+  <span>Match data: GRID esports data (Sky's The Limit 2026 hackathon dataset), used locally under its hackathon license.</span>
+  <span>Champion and item icons: Riot Data Dragon (item icons use the latest catalog and may be unavailable for historical items). DraftLab isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</span>
+  <span>Map artwork: user-supplied League of Legends minimap; its built-in towers, structures and icons are static decoration, while blue/red circles are historical GRID kill-location bins.</span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
